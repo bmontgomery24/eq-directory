@@ -1,0 +1,124 @@
+rules_version = '2';
+
+// Elders Quorum · Skills & Networking directory
+// Paste into Firebase console → Firestore Database → Rules → Publish.
+//
+// Data model
+//   members/{lowercase email}   one doc per person
+//     email      == doc id (lowercase)
+//     status     "pending" (preloaded or signed in but profile not finished; hidden from directory)
+//                "active"  (profile saved; shown in directory)
+//     uid        null until the person signs in and claims it, then their Firebase uid
+//     preloaded  true if an admin created it from the list
+//     name, phone, occ, company, ind, skills[], help[], lookingForWork, seekingNote,
+//     pref, contactEmail, note, createdAt, updatedAt
+//   config/admins
+//     emails: ["blake@example.com", "tyler@example.com"]   (lowercase)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function isAdmin() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/config/admins)
+        && myEmail() in get(/databases/$(database)/documents/config/admins).data.emails;
+    }
+    function isMine(memberId) {
+      return signedIn() && memberId == myEmail();
+    }
+
+    function validShape(d) {
+      return d.keys().hasOnly(['email', 'name', 'phone', 'status', 'uid', 'preloaded',
+                               'occ', 'company', 'ind', 'skills', 'help', 'lookingForWork',
+                               'seekingNote', 'pref', 'contactEmail', 'note',
+                               'createdAt', 'updatedAt'])
+        && d.email is string
+        && d.status in ['pending', 'active']
+        && d.preloaded is bool
+        && (d.uid == null || d.uid is string)
+        && (!('name' in d) || (d.name is string && d.name.size() <= 120))
+        && (!('phone' in d) || (d.phone is string && d.phone.size() <= 40))
+        && (!('occ' in d) || (d.occ is string && d.occ.size() <= 120))
+        && (!('company' in d) || (d.company is string && d.company.size() <= 120))
+        && (!('ind' in d) || (d.ind is string && d.ind.size() <= 60))
+        && (!('skills' in d) || (d.skills is list && d.skills.size() <= 30))
+        && (!('help' in d) || (d.help is list && d.help.size() <= 10))
+        && (!('lookingForWork' in d) || d.lookingForWork is bool)
+        && (!('seekingNote' in d) || (d.seekingNote is string && d.seekingNote.size() <= 140))
+        && (!('pref' in d) || d.pref in ['Text', 'Email', 'Either'])
+        && (!('contactEmail' in d) || (d.contactEmail is string && d.contactEmail.size() <= 254))
+        && (!('note' in d) || (d.note is string && d.note.size() <= 1000));
+    }
+
+    // ---- Admin list: only admins can read it; change it only in the console ----
+    match /config/admins {
+      allow get: if isAdmin();
+      allow list, write: if false;
+    }
+    match /config/{other} {
+      allow read, write: if false;
+    }
+
+    // ---- Members ----
+    match /members/{memberId} {
+
+      // Active listings: any signed-in member. Pending/unclaimed records: only that
+      // person (their own doc id) or an admin.
+      allow get: if signedIn() && (resource.data.status == 'active' || isMine(memberId) || isAdmin());
+      // Queries must filter to what the caller may read:
+      //   members: where("status","==","active")   admins: the whole collection
+      allow list: if signedIn() && (resource.data.status == 'active' || isMine(memberId) || isAdmin());
+
+      // Create:
+      //  - admin preloads a pending record (uid null, preloaded true)
+      //  - a signed-in person creates their OWN record (uid = theirs), e.g. backup path
+      allow create: if validShape(request.resource.data)
+        && request.resource.data.email == memberId
+        && (
+          (isAdmin()
+            && request.resource.data.status == 'pending'
+            && request.resource.data.uid == null
+            && request.resource.data.preloaded == true)
+          ||
+          (isMine(memberId) && request.resource.data.uid == request.auth.uid)
+        );
+
+      // Update:
+      //  - the person claims their own unclaimed preload (sets uid to theirs, nothing else changes)
+      //  - the owner edits their own record (can't change email, uid, or preloaded flag)
+      //  - an admin edits anything (email stays equal to the doc id)
+      allow update: if validShape(request.resource.data)
+        && request.resource.data.email == memberId
+        && (
+          (isMine(memberId)
+            && resource.data.uid == null
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid', 'updatedAt']))
+          ||
+          (isMine(memberId)
+            && resource.data.uid == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.preloaded == resource.data.preloaded)
+          ||
+          isAdmin()
+        );
+
+      // Delete: owner removes their own listing, admins remove anyone.
+      allow delete: if isAdmin()
+        || (isMine(memberId) && resource.data.uid == request.auth.uid);
+    }
+
+    // Everything else is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
