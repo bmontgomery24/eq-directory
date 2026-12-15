@@ -1,4 +1,4 @@
-// Elders Quorum · Skills & Networking — live version
+// Summerfield Job Connect — live version
 // Static site, no build step. Firebase modular SDK is loaded from the gstatic CDN
 // only after firebase-config.js has real values, so an unconfigured copy simply
 // shows the "Almost ready" screen.
@@ -547,7 +547,7 @@ $("gate-reload").addEventListener("click", function () { location.reload(); });
     var pre = myDoc && myDoc.preloaded;
     var first = myDoc && myDoc.name ? myDoc.name.replace(/^(Brother|Bro\.?|Elder)\s+/i, "").split(" ")[0] : "";
     $("obModal").innerHTML =
-      '<div class="mhead" style="justify-content:center"><h2 id="obTitle">' + (pre ? "Welcome" + (first ? ", " + esc(first) : "") + "!" : "Welcome to the EQ Directory!") + '</h2><button class="xbtn" id="obClose" aria-label="Close">×</button></div>' +
+      '<div class="mhead" style="justify-content:center"><h2 id="obTitle">' + (pre ? "Welcome" + (first ? ", " + esc(first) : "") + "!" : "Welcome to Summerfield Job Connect!") + '</h2><button class="xbtn" id="obClose" aria-label="Close">×</button></div>' +
       '<div class="mbody ob">' +
       '<div class="obicon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M17 14.2c2.4.2 4.2 2.2 4.2 4.8"/></svg></div>' +
       '<p>' + (pre ? "Your spot in the quorum directory is already saved. Here's how it works:" : "This is where brothers in the quorum share their skills and help each other find work. Here's how it works:") + '</p>' +
@@ -820,7 +820,7 @@ $("gate-reload").addEventListener("click", function () { location.reload(); });
       else if (confirm("Remove " + (m.name || m.email) + "? This can't be undone.")) await removeDoc(id, m.name || m.email);
     });
     $("copyShare").addEventListener("click", function () { copyText($("shareUrl").value, "Link copied."); });
-    $("nativeShare").addEventListener("click", function () { try { navigator.share({ title: "EQ Skills & Networking", url: $("shareUrl").value }); } catch (e) {} });
+    $("nativeShare").addEventListener("click", function () { try { navigator.share({ title: "Summerfield Job Connect", url: $("shareUrl").value }); } catch (e) {} });
   }
   bind();
 })();

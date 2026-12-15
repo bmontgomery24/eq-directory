@@ -1,7 +1,7 @@
 {
-  "name": "Elders Quorum · Skills & Networking",
-  "short_name": "EQ Directory",
-  "description": "Elders Quorum skills and networking directory. Helping each other find work.",
+  "name": "Summerfield Job Connect",
+  "short_name": "Job Connect",
+  "description": "Summerfield Job Connect: helping each other find work.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
